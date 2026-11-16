@@ -6,6 +6,16 @@ library(here)
 library(terra)
 
 
+used_available_covariates <- read.csv(here("covariates", "beaver_RSF_covariates.csv"))
+
+covs <- c("dist_wetland","dist_water","dist_fen", "dist_bog", "dist_marsh",
+          "dist_swamp", "dist_deciduous","dist_coniferous","dist_developed", "dist_roads")
+
+used_available_covariates[covs] <- lapply(used_available_covariates[covs], log1p)
+sc <- lapply(used_available_covariates[covs], \(x) c(mean = mean(x), sd = sd(x)))
+used_available_covariates[covs] <- lapply(covs, \(v) (used_available_covariates[[v]] - sc[[v]][["mean"]]) / sc[[v]]["sd"])
+saveRDS(sc, "scaling.rds")
+
 ##1. Loading shapefile
 ecoregions <- st_read(here("Ecoregions", "ecoregions.shp"))
 ecoregions_clean <- ecoregions |>

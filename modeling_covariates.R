@@ -7,6 +7,7 @@ install.packages("bbmle")
 install.packages("ggeffects")
 install.packages("DHARMa")
 install.packages("geosphere")
+install.packages("MuMin")
 ##library
 library(here)
 library(dplyr)
@@ -17,77 +18,133 @@ library(ggeffects)
 library(ggplot2)
 library(DHARMa)
 library(geosphere)
+library(MuMIn)
 
-##loading csvs##
-used_covariates <- read.csv(here("covariates", "beaver_RSF_covs_used.csv"))
-
-used_available_covariates <- read.csv(here("covariates", "beaver_RSF_covariates.csv"))
-
-covs <- c("dist_wetland","dist_water","dist_fen", "dist_bog", "dist_marsh",
-          "dist_swamp", "dist_deciduous","dist_coniferous","dist_developed", "dist_roads")
-
-# log-transform, then standardize, and SAVE the means/sds
-used_available_covariates[covs] <- lapply(used_available_covariates[covs], log1p)
-sc <- lapply(used_available_covariates[covs], \(x) c(mean = mean(x), sd = sd(x)))
-used_available_covariates[covs] <- lapply(covs, \(v) (used_available_covariates[[v]] - sc[[v]][["mean"]]) / sc[[v]]["sd"])
-saveRDS(sc, "scaling.rds")
 
 ##checking for collinearity
 cor(used_available_covariates[covs])
 
+
+##candidate models##
+glm1 <- glmmTMB(used ~ dist_fen + dist_bog + dist_swamp + dist_marsh + dist_water +
+                      dist_deciduous + dist_coniferous + dist_developed + dist_roads + 
+                      (1|REGION_NAM) ,
+                    family = binomial, data = used_available_covariates)
+
+glm2 <- glmmTMB(used ~ dist_wetland + dist_water +
+                      dist_deciduous + dist_coniferous + dist_developed + dist_roads + 
+                      (1|REGION_NAM) ,
+                    family = binomial, data = used_available_covariates)
+
+glm3 <- glmmTMB(used ~  dist_fen + dist_water +
+                      dist_deciduous + dist_coniferous + dist_developed + dist_roads + 
+                      (1|REGION_NAM) ,
+                    family = binomial, data = used_available_covariates)
+
+glm4 <- glmmTMB(used ~  dist_swamp + dist_water +
+                  dist_deciduous + dist_coniferous + dist_developed + dist_roads + 
+                  (1|REGION_NAM) ,
+                family = binomial, data = used_available_covariates)
+
+glm5 <- glmmTMB(used ~  dist_marsh + dist_water +
+                  dist_deciduous + dist_coniferous + dist_developed + dist_roads + 
+                  (1|REGION_NAM) ,
+                family = binomial, data = used_available_covariates)
+
+glm6 <- glmmTMB(used ~  dist_bog + dist_water +
+                  dist_deciduous + dist_coniferous + dist_developed + dist_roads + 
+                  (1|REGION_NAM) ,
+                family = binomial, data = used_available_covariates)
+
+glm7 <- glmmTMB(used ~  dist_water +
+                  dist_deciduous + dist_coniferous + dist_developed + dist_roads + 
+                  (1|REGION_NAM) ,
+                family = binomial, data = used_available_covariates)
+
+glm8 <- glmmTMB(used ~ dist_fen + dist_bog + dist_swamp + dist_marsh + dist_water +
+                  dist_deciduous + dist_coniferous + dist_developed + dist_roads + 
+                  dist_wetland * dist_deciduous + (1|REGION_NAM) ,
+                family = binomial, data = used_available_covariates)
+
+glm9 <- glmmTMB(used ~ dist_fen + dist_bog + dist_swamp + dist_marsh + dist_water +
+                  dist_deciduous + dist_coniferous + dist_developed + dist_roads + 
+                  dist_wetland * dist_deciduous + dist_water * dist_deciduous + (1|REGION_NAM) ,
+                family = binomial, data = used_available_covariates)
+
+glm10 <- glmmTMB(used ~ dist_fen + dist_bog + dist_swamp + dist_marsh + dist_water +
+                  dist_deciduous + dist_coniferous + dist_developed + dist_roads + 
+                  dist_water * dist_deciduous + (1|REGION_NAM) ,
+                family = binomial, data = used_available_covariates)
+
+glm11 <- glmmTMB(used ~ dist_fen + dist_bog + dist_swamp + dist_marsh + dist_water +
+                  dist_deciduous + dist_coniferous + dist_developed + dist_roads + 
+                  dist_wetland * dist_deciduous + dist_water * dist_deciduous,
+                family = binomial, data = used_available_covariates)
+
+glm12 <- glmmTMB(used ~ dist_fen + dist_bog + dist_swamp + dist_marsh + dist_water +
+                   dist_deciduous + dist_coniferous + dist_developed + dist_roads 
+                  + dist_water * dist_deciduous,
+                 family = binomial, data = used_available_covariates)
+
+glm13 <- glmmTMB(used ~ dist_fen + dist_bog + dist_swamp + dist_marsh + dist_water +
+                   dist_deciduous + dist_coniferous + dist_developed + dist_roads 
+                 + dist_wetland * dist_deciduous,
+                 family = binomial, data = used_available_covariates)
+
+##build model selection table
+models <- list(glm1 = glm1, glm2 = glm2, glm3 = glm3, glm4 = glm4,
+               glm5 = glm5, glm6 = glm6, glm7 = glm7, glm8 = glm8,
+               glm9 = glm9, glm10 = glm10, glm11 = glm11, glm12 = glm12,
+               glm13 = glm13)
+
+aic_tab <- data.frame(
+  Model = names(models),
+  K = sapply(models, function(x) attr(logLik(x), "df")),
+  AIC = sapply(models, AIC)
+)
+# Rank models
+aic_tab <- aic_tab[order(aic_tab$AIC), ]
+
+# Delta AIC
+aic_tab$Delta_AIC <- aic_tab$AIC - min(aic_tab$AIC)
+
+# Akaike weights
+aic_tab$Weight <- exp(-0.5 * aic_tab$Delta_AIC)
+aic_tab$Weight <- aic_tab$Weight / sum(aic_tab$Weight)
+
+# Cumulative weights
+aic_tab$CumWt <- cumsum(aic_tab$Weight)
+
+# Round for display
+aic_tab$AIC <- round(aic_tab$AIC, 2)
+aic_tab$Delta_AIC <- round(aic_tab$Delta_AIC, 2)
+aic_tab$Weight <- round(aic_tab$Weight, 3)
+aic_tab$CumWt <- round(aic_tab$CumWt, 3)
+
+aic_tab
+
+##analyzing candidate models##
+summary(glm1)
+confint(glm1)
+
+summary(glm10)
+confint(glm10)
+
 ##1. global model
-m_global <- glmmTMB(used ~ dist_fen + dist_bog + dist_swamp + dist_marsh + dist_water +
+m_global <- glmmTMB(used ~ dist_wetland + dist_fen + dist_bog + dist_swamp + dist_marsh + dist_water +
                       dist_deciduous + dist_coniferous + dist_developed + dist_roads + 
                      (1|REGION_NAM) ,
                     family = binomial, data = used_available_covariates)
 
-summary(m_global)
-performance::check_collinearity(m_global)
-
-##performing moran's i test to test for spatial autocorrelation after including ecoregion as a random effect
-set.seed(6)
-
-sample_dat <- used_available_covariates |>
-       slice_sample(n = 10000)
- 
-m_sample <- glmmTMB(
-         used ~ dist_fen + dist_bog + dist_swamp + dist_marsh +
-              dist_water + dist_deciduous + dist_coniferous +
-               dist_developed + dist_roads + (1 | REGION_NAM),
-         family = binomial,
-         data = sample_dat
-     )
-simulationOutput <- simulateResiduals(
-  m_sample,
-  n = 250
-)
-    
- dist_matrix <- distm(
-      cbind(used_available_covariates$lon, used_available_covariates$lat),
-      fun = distHaversine
-    )
- testSpatialAutocorrelation(
-      simulationOutput,
-      x = used_available_covariates$lon,
-      y = used_available_covariates$lat,
-      distMat = dist_matrix
-    )
-   
 ##global model without developed and roads
 m_global_noinf <- glmmTMB(used ~ dist_wetland + dist_water +
                             dist_deciduous * dist_coniferous + (1|REGION_NAM),
                           family = binomial, data = used_available_covariates)
-summary(m_global_noinf)
-
-bbmle::AICtab(m_global, m_global_noinf)
-
-
 
 ##2. infrastructure model
 i_model <- glmmTMB(used ~ dist_developed + dist_roads + (1|REGION_NAM),
                    family = binomial, data = used_available_covariates)
 summary(i_model)
-
 
 ##3. deciduous forest model
 d_model <- glmmTMB(used ~ dist_deciduous +  (1|REGION_NAM),
@@ -106,7 +163,6 @@ dfw_model <- glmmTMB(used ~ dist_water*dist_deciduous + (1|REGION_NAM),
                      family = binomial, data = used_available_covariates)
 summary(dfw_model)
 
-bbmle::AICtab(d_model, dfw_model, i_model, w_model, m_global)
 
 
 ##distance to wetland
@@ -133,11 +189,22 @@ AICtab(m_null, m_wet, m_swamp, m_marsh, m_fen, m_bog, water_model, weights = TRU
 ##testing whether water or wetland is overall more important
 AICtab(water_model, wetland_m, weights = TRUE)
 
-##global model without wetland 
-m_globalwat <- glmmTMB(used ~ dist_water + dist_deciduous + dist_coniferous + dist_developed
+##global with wetland
+m_globalwat <- glmmTMB(used ~ dist_water + dist_wetland + dist_deciduous + dist_coniferous + dist_developed
                        + dist_roads + (1|REGION_NAM),
                        family = binomial, data = used_available_covariates)
 AICtab(m_global, m_globalwat)
+
+##using dredge to find the best model##
+# Prevent models from being fitted to different numbers of observations
+options(na.action = "na.fail")
+
+dredge_results <- dredge(
+  m_global,
+  rank = "AICc",
+  fixed = "(Intercept)")
+
+dredge_results
 
 
 #plot showing the relationship between distance to deciduous forest and distance to water 
