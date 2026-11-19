@@ -5,10 +5,11 @@ set.seed(6)
 sample_dat <- used_available_covariates |>
   slice_sample(n = 10000)
 
-m_sample <- glmmTMB(
+m_sample <- glm(
   used ~ dist_fen + dist_bog + dist_swamp + dist_marsh +
     dist_water + dist_deciduous + dist_coniferous +
-    dist_developed + dist_roads + (1 | REGION_NAM),
+    dist_developed + dist_roads + dist_water * dist_deciduous +
+    Broad_region,
   family = binomial,
   data = sample_dat
 )

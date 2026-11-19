@@ -7,7 +7,8 @@ library(dplyr)
 library(ggplot2)
 
 covs <- c("dist_water", "dist_wetland", "dist_deciduous",
-          "dist_coniferous", "dist_developed", "dist_roads")
+          "dist_coniferous", "dist_developed", "dist_roads", 
+          "dist_swamp", "dist_marsh", "dist_bog", "dist_fen")
 
 used  <- filter(used_available_covariates, used == 1)
 avail <- filter(used_available_covariates, used == 0)
@@ -35,13 +36,14 @@ res <- bind_rows(lapply(N_grid, function(N)
 convergence <- ggplot(res, aes(N, est)) +
   geom_point(alpha = 0.4) +
   stat_summary(fun = mean, geom = "line") +
-  facet_wrap(~term, scales = "free_y") +
+  facet_wrap(~term, scales = "free_y", nrow = 2) +
   scale_x_log10() +
   labs(x = "Number of available points", y = "Standardized coefficient") +
   theme_bw()
+convergence
 
 ##saving plot in high res
-pdf("rsf_available_convergence.pdf", width = 6, height = 5)
-plot(convergence) + theme_minimal()
-dev.off()
+ggsave("rsf_available_convergence.png", plot = convergence, width = 10, height = 5, units = "in", dpi = 300)
+
+
 
