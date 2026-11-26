@@ -30,19 +30,25 @@ ggsave("rsf_coeff.png", plot = rsf_coeff, width = 8, height = 6, units = "in", d
 
 #plot showing the relationship between distance to deciduous forest and distance to water 
 predictions <- predict_response(
-  GLM5, 
-  terms = c("dist_deciduous [all]", "dist_water [-1, 0, 2]")
+  GLM6, 
+  terms = c("dist_deciduous [-1.3:1.7 by = 0.5", "dist_water [-1, 0, 1]")
 )
 
 # Plot the curves
 waterdecid <- plot(predictions) +
   labs(
     title = NULL,
-    x = "Distance to Deciduous Forest (Log-Scaled)",
-    y = "Probability of Selection",
-    color = "Distance to Water"
+    x = "Distance to deciduous forest (log-transformed, standardized)",
+    y = "Relative probability of selection (log scale)",
+    color = "Distance to water (SD)"
+  ) +
+  scale_y_log10(
+    breaks = c(0.0001, 0.0005, 0.001, 0.005, 0.01, 0.02),
+    labels = scales::label_percent(accuracy = 0.1)
   ) +
   theme_minimal()
+
+waterdecid
 
 ggsave("waterdecid.png", plot = waterdecid, width = 8, height = 6, units = "in", dpi = 300)
 
