@@ -4,7 +4,10 @@
 # flattened and the draw-to-draw spread is small relative to its SE.
 
 library(dplyr)
+library(here)
 library(ggplot2)
+
+used_available_covariates <- read.csv(here("covariates", "beaver_RSF_covariates.csv"))
 
 covs <- c("dist_water", "dist_wetland", "dist_deciduous",
           "dist_coniferous", "dist_developed", "dist_roads", 

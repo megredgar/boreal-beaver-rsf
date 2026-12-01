@@ -3,13 +3,12 @@
 set.seed(6)
 
 sample_dat <- used_available_covariates |>
-  slice_sample(n = 10000)
+  slice_sample(n = 5000)
 
-m_sample <- glm(
+m_sample <- glmmTMB(
   used ~ dist_fen + dist_bog + dist_swamp + dist_marsh +
     dist_water + dist_deciduous + dist_coniferous +
-    dist_developed + dist_roads + dist_water * dist_deciduous +
-    Broad_region,
+    dist_developed + dist_roads + (1|id),
   family = binomial,
   data = sample_dat
 )
@@ -18,10 +17,7 @@ simulationOutput <- simulateResiduals(
   n = 250
 )
 
-dist_matrix <- distm(
-  cbind(used_available_covariates$lon, used_available_covariates$lat),
-  fun = distHaversine
-)
+
 tiff(
   "DHARMa_spatial_residuals.tiff",
   width = 8,
@@ -30,9 +26,9 @@ tiff(
   res = 600,
   compression = "lzw"
 )
+
 testSpatialAutocorrelation(
   simulationOutput,
-  x = used_available_covariates$lon,
-  y = used_available_covariates$lat,
-  distMat = dist_matrix
+  x = sample_dat$lon,
+  y = sample_dat$lat,
 )
